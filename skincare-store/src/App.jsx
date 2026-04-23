@@ -1,9 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import Toast from "./components/Toast";
-import ProductCard from "./components/ProductCard";
-import SkinAnalyzer from "./components/SkinAnalyzer";
-import CartPanel from "./components/CartPanel";
-import { Auth, OrderHistory, AdminPanel } from "./components/pages";
+import { Auth, OrderHistory, AdminPanel } from "./pages";
 
 /* ─── JWT DECODER (no extra library needed) ─── */
 function parseJwt(token) {
@@ -619,16 +615,26 @@ export default function App() {
       localStorage.removeItem('token');
       return null;
     }
-    return { id: decoded.id, username: decoded.username, is_admin: decoded.is_admin };
+    return {
+      id: decoded.id,
+      username: decoded.username,
+      is_admin: decoded.is_admin,
+      role: decoded.role || (decoded.is_admin === 1 ? "superadmin" : "user"),
+      company_brand: decoded.company_brand || null,
+    };
   });
   const [token, setToken] = useState(localStorage.getItem('token'));
 
-  useEffect(() => {
+  const loadProducts = useCallback(() => {
     fetch('http://localhost:3001/api/products')
       .then(r => r.json())
       .then(data => { if(data && !data.error) setProducts(data.map(withLocalImage)); })
       .catch(console.error);
   }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
 
   // ── Load saved cart from server when user logs in ──
   useEffect(() => {
@@ -789,7 +795,7 @@ export default function App() {
                 </span>
               </div>
               <button onClick={()=>setPage("orders")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"'Nunito',sans-serif",color:"var(--ink)"}}>My Orders</button>
-              {user.is_admin === 1 && <button onClick={()=>setPage("admin")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"'Nunito',sans-serif",color:"var(--ink)"}}>Admin</button>}
+              {["company_admin","superadmin"].includes(user.role) && <button onClick={()=>setPage("admin")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"'Nunito',sans-serif",color:"var(--ink)"}}>Admin</button>}
               <button onClick={()=>{setUser(null);setToken(null);localStorage.removeItem('token');setPage("home");}} style={{background:"var(--terra-light)",border:"none",cursor:"pointer",fontSize:12,fontWeight:600,fontFamily:"'Nunito',sans-serif",color:"var(--terra-dark)",borderRadius:20,padding:"6px 14px"}}>Sign Out</button>
             </>
           ) : (
@@ -884,7 +890,7 @@ export default function App() {
                   <span style={{fontSize:18}}>🔬</span>
                   <span style={{fontSize:11,fontWeight:700,color:"#fff"}}>Skin AI</span>
                 </button>
-                {user.is_admin === 1 && (
+                {["company_admin","superadmin"].includes(user.role) && (
                   <button onClick={()=>setPage("admin")} style={{
                     display:"flex",flexDirection:"column",alignItems:"center",gap:3,
                     background:"var(--ink)",border:"none",borderRadius:14,
@@ -1097,7 +1103,7 @@ export default function App() {
       {page==="login" && <Auth type="login" onAuthSuccess={(u, tok)=>{setUser(u);setToken(tok);setPage("home");}} />}
       {page==="register" && <Auth type="register" onAuthSuccess={(u, tok)=>{setUser(u);setToken(tok);setPage("home");}} />}
       {page==="orders" && <OrderHistory token={token} fmt={fmt} user={user} />}
-      {page==="admin" && <AdminPanel token={token} fmt={fmt} />}
+      {page==="admin" && <AdminPanel token={token} fmt={fmt} user={user} onProductsChanged={loadProducts} />}
 
       {/* Footer */}
       <footer style={{background:"#1A1410",padding:"48px 40px 24px",marginTop:page==="home"?0:60}}>
